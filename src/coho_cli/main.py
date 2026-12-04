@@ -251,6 +251,10 @@ def _print_error(exc: CohoError) -> None:
         err.print("Pass --if-match <etag> from your last read, or --force to overwrite.")
     elif isinstance(exc, NotLoggedIn):
         err.print("Run `coho login`, or set COHO_ACCESS_TOKEN.")
+    elif exc.code == "PASSWORD_REQUIRED":
+        # coho-data doc 51 SI-16 and SI-17: a single sign-on opens its own organization only.
+        # The command line holds one sign-in, so the way across is to sign in again.
+        err.print("Run `coho login` again, and sign in with your password rather than with SSO.")
     elif isinstance(exc, Forbidden) and _state.current and _state.current.forbidden_hint:
         err.print(_state.current.forbidden_hint, highlight=False)
     errors = exc.context.get("errors")

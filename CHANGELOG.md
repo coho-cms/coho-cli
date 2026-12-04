@@ -6,6 +6,11 @@ All notable changes to `coho-cli`. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- A `PASSWORD_REQUIRED` refusal says what to do: run `coho login` again and sign in with your
+  password. A single sign-on opens its own organization only.
+
 ## [2026.2.10] — 2026-11-27
 
 ### Fixed

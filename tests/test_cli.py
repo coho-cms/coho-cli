@@ -1082,6 +1082,17 @@ def test_whoami_with_a_rejected_token_still_says_unauthenticated(
     assert "UNAUTHENTICATED" in err
 
 
+def test_a_refusal_that_wants_a_password_says_to_sign_in_again(run: Run, bff: FakeBff) -> None:
+    """A single sign-on opens its own organization only (coho-data doc 51 SI-16, SI-17)."""
+    bff.server.expect_oneshot_request("/api/v1/me").respond_with_json(
+        {"code": "PASSWORD_REQUIRED", "detail": "Sign in with your password to do this"},
+        status=403,
+        content_type="application/problem+json",
+    )
+    _, err = run("whoami", expect=1)
+    assert "PASSWORD_REQUIRED" in err and "coho login" in err and "with your password" in err
+
+
 def test_token_create_list_and_revoke(run: Run) -> None:
     run("use", "acme", PROJECT)
     out, _ = run("token", "create", "--role", "maintainer", "--label", "CI")
