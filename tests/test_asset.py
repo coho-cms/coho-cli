@@ -157,6 +157,16 @@ def test_put_changes_metadata_and_keeps_the_rest(run: Run, bff: FakeBff, tmp_pat
     assert "--clear takes" in words(err)
 
 
+def test_delete_says_where_an_asset_is_still_linked_from_an_items_field(run: Run, bff: FakeBff, tmp_path: Path) -> None:
+    run("use", "acme", PROJECT, "dev")
+    gone = upload(run, tmp_path, "gone.png", png(2, 3))
+    bff.asset_links[gone["id"]] = [
+        {"nodeId": "e1", "kind": "entry", "slug": "bridges", "field": "sections/0/image"},
+    ]
+    _, err = run("--yes", "asset", "delete", "gone")
+    assert "linked from 1 place(s): bridges (sections/0/image)" in words(err)
+
+
 def test_delete_asks_and_says_the_url_keeps_working(run: Run, tmp_path: Path) -> None:
     run("use", "acme", PROJECT, "dev")
     upload(run, tmp_path, "gone.png", png(2, 3))

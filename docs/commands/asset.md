@@ -60,5 +60,7 @@ upload a new one.
 
 ## `coho asset delete ASSET`
 
-A tombstone on this branch, after asking (`--yes` skips the question). ⚠️ The asset's
+A tombstone on this branch, after asking (`--yes` skips the question). Before it asks, it
+warns where the asset is still linked from: each entry, and the field it links from. A link
+inside a repeater item is named by its pointer, such as `sections/0/image`. ⚠️ The asset's
 URL keeps working.

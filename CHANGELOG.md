@@ -6,6 +6,12 @@ All notable changes to `coho-cli`. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `coho asset delete` says where the asset is still linked from before it asks, naming each
+  entry and the field it links from. An asset an entry's repeater item holds is named by the
+  item's pointer, such as `sections/0/image`. Needs coho-management-sdk with `AssetsApi.references`.
+
 ### Changed
 
 - A `PASSWORD_REQUIRED` refusal says what to do: run `coho login` again and sign in with your

@@ -258,6 +258,11 @@ def delete(
     """
     state = get_state(ctx)
     a = _resolve(state, asset)
+    # Where it sits, before anything is asked: an item's image is named by its field's pointer.
+    refs = state.ref().assets.references(a.id)
+    if refs.total:
+        places = "; ".join(f"{link.slug or link.node_id} ({link.field})" for link in refs.incoming)
+        warn(f"{a.slug} is still linked from {refs.total} place(s): {places}")
     if not state.yes and not typer.confirm(
         f"Delete asset {a.slug} on {state.context.ref}? Its URL will keep working."
     ):
