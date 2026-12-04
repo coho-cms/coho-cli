@@ -6,6 +6,8 @@ All notable changes to `coho-cli`. The format follows
 
 ## [Unreleased]
 
+## [2026.3.1] — 2026-12-04
+
 ### Added
 
 - `@SLUG` is looked up inside a repeater's items too, at any depth, in `entry create` and
@@ -13,7 +15,8 @@ All notable changes to `coho-cli`. The format follows
   type says which of its fields are references and assets. `--file` is still written as given.
 - `coho asset delete` says where the asset is still linked from before it asks, naming each
   entry and the field it links from. An asset an entry's repeater item holds is named by the
-  item's pointer, such as `sections/0/image`. Needs coho-management-sdk with `AssetsApi.references`.
+  item's pointer, such as `sections/0/image`. It needs coho-management-sdk 2026.3.1, which has
+  `AssetsApi.references`.
 
 ### Changed
 
@@ -379,7 +382,8 @@ Initial version.
   precondition worth retrying (4) and not-found (5).
 - A local project registry, because the server has no project listing yet.
 
-[Unreleased]: https://github.com/coho-cms/coho-cli/compare/release-v2026.2.10...HEAD
+[Unreleased]: https://github.com/coho-cms/coho-cli/compare/release-v2026.3.1...HEAD
+[2026.3.1]: https://github.com/coho-cms/coho-cli/releases/tag/release-v2026.3.1
 [2026.2.10]: https://github.com/coho-cms/coho-cli/releases/tag/release-v2026.2.10
 [2026.2.9]: https://github.com/coho-cms/coho-cli/releases/tag/release-v2026.2.9
 [2026.2.8]: https://github.com/coho-cms/coho-cli/releases/tag/release-v2026.2.8
