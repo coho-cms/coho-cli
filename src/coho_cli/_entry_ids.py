@@ -30,6 +30,10 @@ mangle, where Windows PowerShell 5.1 and cmd drop the double quotes inside a JSO
 Only reference and asset fields, as the entry's content type declares them, are looked
 up, so a text field may still hold ``@handle``, or a comma. The server then checks the
 ids as it checks any: that each exists and is of a type, or a media type, the field allows.
+
+Inside a repeater's items it is the same, at any depth, for a repeater given whole as JSON:
+each item's component type, by its ``_type``, says which of its fields are references and
+assets. No comma lists there: an item is written as JSON already.
 """
 
 from __future__ import annotations
@@ -142,22 +146,23 @@ def reference_ids(
     ref: Ref, type_of: Callable[[], str], sets: list[tuple[str, Any]]
 ) -> list[tuple[str, Any]]:
     """``--set`` values, each ``@<slug>`` in a reference or asset field replaced by the id
-    of the entry, or the asset, with that slug on ``ref``. ``type_of`` gives the entry's
-    content type, and is only called, and the type only read, when some value names a
-    slug: otherwise nothing is requested."""
+    of the entry, or the asset, with that slug on ``ref``, in the entry's own fields and in
+    its repeaters' items. ``type_of`` gives the entry's content type, and is only called,
+    and the type only read, when some value names a slug: otherwise nothing is requested."""
     if not any(_names_slug(value) or _is_comma_list(value) for _, value in sets):
         return sets
-    # Effective, so a field the type inherits, or takes from a trait, is found too: a
-    # subtype's `author=@priya-shah` names its parent's reference field.
-    fields = [
-        f
-        for f in ref.types.get(type_of(), effective=True).fields
-        if isinstance(f, dict) and f.get("type") in ("reference", "asset")
-    ]
-    kinds = {f.get("id"): f.get("type") for f in fields}
-    many = {f.get("id") for f in fields if f.get("many")}
+    types: dict[str, dict[Any, Any]] = {}
     found: dict[str, str] = {}
     assets: dict[str, str] | None = None
+
+    def fields_of(slug: str) -> dict[Any, Any]:
+        # Effective, so a field the type inherits, or takes from a trait, is found too: a
+        # subtype's `author=@priya-shah` names its parent's reference field. Each type is
+        # read once, a component type as a content type is.
+        if slug not in types:
+            fields = ref.types.get(slug, effective=True).fields
+            types[slug] = {f.get("id"): f for f in fields if isinstance(f, dict)}
+        return types[slug]
 
     def asset_id(raw: str) -> str:
         # Assets are listed once, by the first asset slug named: the management API has
@@ -182,18 +187,52 @@ def reference_ids(
             found[key] = asset_id(value) if kind == "asset" else entry_id(ref, value)
         return found[key]
 
+    def field_value(field: dict[str, Any], value: Any) -> Any:
+        kind = field.get("type")
+        if kind == "repeater":
+            return items(field, value)
+        if kind not in ("reference", "asset"):
+            return value
+        if isinstance(value, list):
+            return [resolve(kind, v) for v in value]
+        if isinstance(value, dict):  # localized: a value for each locale
+            return {locale: field_value(field, v) for locale, v in value.items()}
+        return resolve(kind, value)
+
+    def items(repeater: dict[str, Any], value: Any) -> Any:
+        if isinstance(value, dict):  # localized: a list for each locale
+            return {locale: items(repeater, v) for locale, v in value.items()}
+        if isinstance(value, list):
+            return [item(repeater, v) for v in value]
+        return value
+
+    def item(repeater: dict[str, Any], value: Any) -> Any:
+        if not (isinstance(value, dict) and _names_slug(value)):
+            return value
+        # The server fills in `_type` where a repeater holds one component, so do the same.
+        of = repeater.get("of") or []
+        component = value.get("_type") or (of[0] if len(of) == 1 else None)
+        if not isinstance(component, str):
+            return value
+        try:
+            declared = fields_of(component)
+        except NotFound:
+            return value  # no such component: the server's refusal says so, by path
+        return {k: field_value(declared[k], v) if k in declared else v for k, v in value.items()}
+
+    fields = fields_of(type_of())
     out: list[tuple[str, Any]] = []
     for path, value in sets:
-        field = path.split(".")[0]
-        kind = kinds.get(field)
-        if kind is not None:
-            if field in many and isinstance(value, str):
+        field = fields.get(path.split(".")[0])
+        if field is not None:
+            if (
+                field.get("type") in ("reference", "asset")
+                and field.get("many")
+                and isinstance(value, str)
+            ):
                 # `tags=@traffic,@drainage`, or one, `tags=@traffic`: a list either way.
                 value = [v.strip() for v in value.split(",") if v.strip()]
-            if isinstance(value, list):
-                value = [resolve(kind, v) for v in value]
-            else:
-                value = resolve(kind, value)
+            value = field_value(field, value)
         out.append((path, value))
     return out
 
@@ -203,8 +242,12 @@ def _is_comma_list(value: Any) -> bool:
 
 
 def _names_slug(value: Any) -> bool:
-    values = value if isinstance(value, list) else [value]
-    return any(isinstance(v, str) and v.startswith("@") for v in values)
+    """Whether ``value``, or anything inside it, is a string that starts with ``@``."""
+    if isinstance(value, dict):
+        return any(_names_slug(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_names_slug(v) for v in value)
+    return isinstance(value, str) and value.startswith("@")
 
 
 def _is_uuid(value: str) -> bool:

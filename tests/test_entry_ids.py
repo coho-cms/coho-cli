@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -411,6 +412,111 @@ def test_an_asset_slug_nothing_has_is_not_found_and_nothing_is_written(
     _, err = run("entry", "put", ENTRY, "--set", "image=@bridge", expect=5)
     assert "no asset with slug 'bridge' on dev" in words(err)
     assert not any(r.method == "PUT" for r, _ in bff.server.log)
+
+
+# -- @<slug> inside a repeater's items (coho-data doc 40 §14.13) ------------------------
+
+
+def serve_type(bff: FakeBff, slug: str, *fields: dict[str, Any]) -> None:
+    """A type, or a component type, served once: a second read of it fails the test."""
+    bff.server.expect_oneshot_request(
+        f"{REFS}/types/{slug}", method="GET", query_string="resolve=effective"
+    ).respond_with_json(
+        {"slug": slug, "version": "v1", "definition": {"_name": slug, "fields": list(fields)}}
+    )
+
+
+def landing_type(bff: FakeBff, of: list[str]) -> None:
+    serve_type(
+        bff,
+        "blogPost",
+        {"id": "title", "type": "text"},
+        {"id": "blocks", "type": "repeater", "of": of},
+    )
+
+
+HERO: tuple[dict[str, Any], ...] = (
+    {"id": "heading", "type": "text"},
+    {"id": "image", "type": "asset"},
+    {"id": "gallery", "type": "asset", "many": True},
+    {"id": "cta", "type": "reference", "of": ["teamMember"]},
+)
+
+
+def test_slugs_in_items_are_looked_up_at_any_depth(run: Run, bff: FakeBff, tmp_path: Path) -> None:
+    landing_type(bff, ["hero", "teaser"])
+    serve_type(bff, "hero", *HERO)
+    serve_type(
+        bff,
+        "teaser",
+        {"id": "related", "type": "reference", "of": ["teamMember"], "many": True},
+        {"id": "blocks", "type": "repeater", "of": ["hero"]},
+    )
+    stored_asset(bff, CULVERT, "culvert")
+    stored_asset(bff, GUIDE, "roundabout-guide")
+    priya = by_slug(bff, "dev", "priya-shah", graph(node(PRIYA, "priya-shah", "teamMember")))
+    run("use", "acme", PROJECT, "dev")
+    blocks = tmp_path / "blocks.json"
+    blocks.write_text(
+        json.dumps(
+            [
+                {
+                    "_type": "hero",
+                    "heading": "@not-a-reference",
+                    "image": "@culvert",
+                    "gallery": ["@roundabout-guide", "@culvert"],
+                    "cta": "@priya-shah",
+                },
+                {
+                    "_type": "teaser",
+                    "related": ["@priya-shah"],
+                    # One component, so the item needs no _type.
+                    "blocks": [{"image": "@culvert", "cta": {"en-US": "@priya-shah"}}],
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    run("-o", "json", "entry", "put", ENTRY, "--set-file", f"blocks={blocks}")
+    hero, teaser = bff.last().get_json()["fields"]["blocks"]
+    assert hero == {
+        "_type": "hero",
+        "heading": "@not-a-reference",
+        "image": CULVERT,
+        "gallery": [GUIDE, CULVERT],
+        "cta": PRIYA,
+    }
+    assert teaser["related"] == [PRIYA]
+    assert teaser["blocks"] == [{"image": CULVERT, "cta": {"en-US": PRIYA}}]
+    # Each type is read once (served once above), and each slug looked up once.
+    assert len(type_reads(bff)) == 3
+    assert len(priya) == 1
+
+
+def test_items_that_name_no_slug_need_no_component_type(run: Run, bff: FakeBff) -> None:
+    landing_type(bff, ["hero"])
+    stored_asset(bff, CULVERT, "culvert")
+    run("use", "acme", PROJECT, "dev")
+    blocks = json.dumps([{"_type": "hero", "image": CULVERT}])
+    run("-o", "json", "entry", "put", ENTRY, "--set", f"blocks={blocks}", "--set", "title=@x")
+    written = bff.last().get_json()["fields"]
+    assert written["blocks"] == [{"_type": "hero", "image": CULVERT}]
+    assert written["title"] == "@x"
+    assert type_reads(bff) == [f"{REFS}/types/blogPost"]
+
+
+def test_an_item_of_no_known_component_is_left_for_the_server_to_refuse(
+    run: Run, bff: FakeBff
+) -> None:
+    landing_type(bff, ["hero", "teaser"])
+    bff.server.expect_request(f"{REFS}/types/nope", method="GET").respond_with_response(
+        problem(404, "NOT_FOUND", "Type 'nope' not found")
+    )
+    run("use", "acme", PROJECT, "dev")
+    # One with a component that is not there, and one that does not say which of the two it is.
+    items = [{"_type": "nope", "image": "@culvert"}, {"image": "@culvert"}]
+    run("-o", "json", "entry", "put", ENTRY, "--set", f"blocks={json.dumps(items)}")
+    assert bff.last().get_json()["fields"]["blocks"] == items
 
 
 # -- a singleton type's slug names its one entry (coho-data doc 66) ----------------------

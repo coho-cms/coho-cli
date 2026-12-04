@@ -8,6 +8,9 @@ All notable changes to `coho-cli`. The format follows
 
 ### Added
 
+- `@SLUG` is looked up inside a repeater's items too, at any depth, in `entry create` and
+  `entry put`: give the repeater whole with `--set` or `--set-file`, and each item's component
+  type says which of its fields are references and assets. `--file` is still written as given.
 - `coho asset delete` says where the asset is still linked from before it asks, naming each
   entry and the field it links from. An asset an entry's repeater item holds is named by the
   item's pointer, such as `sections/0/image`. Needs coho-management-sdk with `AssetsApi.references`.

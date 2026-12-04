@@ -88,6 +88,18 @@ drops the double quotes inside an argument, and for a long text such as a markdo
 `@SLUG` in a reference or asset field is looked up as for `--set`. Both may be given, on
 `entry create` and `entry put`, any number of times.
 
+That includes the fields of a repeater's items, at any depth, when the repeater is given
+whole: each item's component type, by its `_type`, says which of its fields are references
+and assets. `_type` may be left out where the repeater holds only one component. A text field
+in an item keeps its `@`. Values in `--file` are still written as given, so to write items by
+slug, give the repeater with `--set-file`:
+
+```
+$ cat blocks.json
+[ { "_type": "hero", "heading": "Top", "image": "@culvert", "cta": "@hello-world" } ]
+$ coho entry create -t landing -s home --set _name=home --set-file blocks=blocks.json
+```
+
 Refusals: `VALIDATION_FAILED` (each `errors[]` item printed as `path: message`),
 `SLUG_CONFLICT`, `BRANCH_NOT_WRITABLE` (a tag or environment), `FORBIDDEN`.
 

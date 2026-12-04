@@ -128,8 +128,8 @@ A repeater's items are typed by **component types**, defined like content types 
 `coho type put --file citation.json` creates it. A component type has no entries: its
 items live inside an entry's repeater, and each is validated against it on every write
 and merge. `coho type list` shows each type's `KIND`, and a type's kind cannot change.
-For now a component cannot hold a `reference`, `asset` or `repeater` field, or a
-`localized` one. Deleting a component that a repeater still holds is `TYPE_IN_USE`
+A component may hold `reference`, `asset`, `repeater` and `localized` fields; items nest
+five deep at most. Deleting a component that a repeater still holds is `TYPE_IN_USE`
 without `--confirm-destructive`.
 
 ### Versions and ETags
